@@ -4,4 +4,22 @@ menu "cell_scan"
         default y
         help
             Marks a receive-only image (scripts/lab/fly.sh SCAN=1 flies it without the lab cell or a SIM).
+
+    choice CELL_SCAN_BOARD
+        prompt "Board"
+        default CELL_SCAN_BOARD_GENERIC
+        help
+            The board this image is for. Board-specific extras are only built for their board.
+
+        config CELL_SCAN_BOARD_GENERIC
+            bool "Any ESP32-S3 board"
+
+        config CELL_SCAN_BOARD_XIAO_ESP32S3
+            bool "Seeed Studio XIAO ESP32-S3"
+            help
+                Adds the `temp` command: the chip's temperature sensor and the crystal's temperature curve (crystal
+                ppb against die temperature, points and fit kept in NVS). On the XIAO the 40 MHz crystal sits under
+                the same shield as the chip, so the die temperature follows the crystal's. Not checked on other
+                boards. CELL_SCAN_BOARD=xiao_esp32s3 in the environment selects it on a new sdkconfig.
+    endchoice
 endmenu

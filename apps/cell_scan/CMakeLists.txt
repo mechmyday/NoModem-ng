@@ -7,6 +7,15 @@ set(ENV{IDF_COMPONENT_MANAGER} 0)
 set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/../../components")
 set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/../../components/lte_netif/sdkconfig.lte"
                        "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults")
+# CELL_SCAN_BOARD=<name> in the environment adds sdkconfig.board.<name> (a new sdkconfig only: an existing one keeps
+# its board; menuconfig "cell_scan" > "Board" changes it).
+if(DEFINED ENV{CELL_SCAN_BOARD})
+  set(board_defaults "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.board.$ENV{CELL_SCAN_BOARD}")
+  if(NOT EXISTS "${board_defaults}")
+    message(FATAL_ERROR "CELL_SCAN_BOARD: no ${board_defaults}")
+  endif()
+  list(APPEND SDKCONFIG_DEFAULTS "${board_defaults}")
+endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 # Only main and what it REQUIRES (plus IDF's common components).

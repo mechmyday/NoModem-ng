@@ -1,0 +1,3 @@
+# cell_scan on the Seeed Studio XIAO ESP32-S3 (CELL_SCAN_BOARD=xiao_esp32s3): the temp command and the crystal's
+# temperature curve (main/xtal_temp.c).
+CONFIG_CELL_SCAN_BOARD_XIAO_ESP32S3=y

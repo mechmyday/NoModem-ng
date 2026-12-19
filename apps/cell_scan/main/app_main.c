@@ -2,6 +2,7 @@
 /* cell_scan: receive only. Lists the LTE cells the board hears (scan.c) and measures the board's crystal against
  * them; console commands on the "scan" task (core 1). */
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -14,6 +15,12 @@
 #include "lab_shell.h"
 #include "scan.h"
 #include "sdr_os.h"
+#if CONFIG_CELL_SCAN_BOARD_XIAO_ESP32S3
+#include "xtal_temp.h"
+#define BOARD_COMMANDS ", temp [log <MHz> <PCI> [min] | points | fit [1-3] | clear]"
+#else
+#define BOARD_COMMANDS ""
+#endif
 
 #define SCAN_CORE 1
 #define P sdr_console_printf
@@ -43,6 +50,9 @@ static void calibrate(void)
 		  (long)ppb, SCAN_XTAL_MAX_PPB / 1000);
 		return;
 	}
+#if CONFIG_CELL_SCAN_BOARD_XIAO_ESP32S3
+	xtal_temp_add(ppb); /* every measurement is also a point for the temperature curve */
+#endif
 	const bool have = board_xtal_load(&stored) == 0;
 	const bool store = !have || labs(stored - ppb) > tolerance_ppb;
 	P("crystal: %ld ppb (cell at %ld.%ld MHz, PCI %d)", (long)ppb, (long)(g_cells[which].khz / 1000),
@@ -107,6 +117,9 @@ static bool run(char **w, int n)
 		scan_lock(mhz_to_khz(w[1]), n == 3 ? atoi(w[2]) : -1, g_stored ? 3 : CS_SHIFTS_WIDE);
 	else if (!strcmp(w[0], "xtal")) cmd_xtal(w, n);
 	else if (!strcmp(w[0], "selftest")) scan_selftest();
+#if CONFIG_CELL_SCAN_BOARD_XIAO_ESP32S3
+	else if (!strcmp(w[0], "temp")) xtal_temp_cmd(w, n);
+#endif
 	else if (!strcmp(w[0], "diag") && n == 2) { /* one raster point, every step printed; the crystal is not stored */
 		const int32_t k = mhz_to_khz(w[1]), r[1][2] = {{k, k}};
 		scan_diag = 1;
@@ -134,6 +147,20 @@ static void scan_task(void *arg)
 	P("cell_scan %s idf %s reset=%d (receive only)\n", build_stamp, IDF_VER, (int)esp_reset_reason());
 	int32_t ppb = 0;
 	g_stored = board_xtal_load(&ppb) == 0;
+	const char *from = g_stored ? "stored" : "not measured yet";
+#if CONFIG_CELL_SCAN_BOARD_XIAO_ESP32S3
+	static char curve_note[48];
+	int32_t curve_ppb;
+	float celsius;
+	if (xtal_temp_init() != 0) {
+		P("cell_scan: temperature sensor failed to start\n");
+	} else if (xtal_temp_ppb(&curve_ppb, &celsius) == 0) { /* the curve beats one stored value */
+		ppb = curve_ppb;
+		g_stored = true;
+		snprintf(curve_note, sizeof(curve_note), "temperature curve at %.1f °C", (double)celsius);
+		from = curve_note;
+	}
+#endif
 	int rc = esp_sdr_set_freq_corr_ppb(ppb);
 	if (rc == 0) rc = esp_sdr_init();
 	if (rc == 0) rc = esp_sdr_rx_set_lpf(0);
@@ -141,7 +168,7 @@ static void scan_task(void *arg)
 	if (rc == 0) rc = scan_init();
 	if (rc != 0) P("cell_scan: start failed (%d)\n", rc);
 	else P("cell_scan: ready; crystal %ld ppb (%s). Commands: scan [band | from to], lock <MHz> [PCI], xtal [clear], "
-	       "selftest, diag <MHz>\n", (long)ppb, g_stored ? "stored" : "not measured yet");
+	       "selftest, diag <MHz>" BOARD_COMMANDS "\n", (long)ppb, from);
 	static const struct lab_shell shell = {build_stamp, no_sim, sim_none, sim_clear, run};
 	lab_shell_run(&shell);
 }

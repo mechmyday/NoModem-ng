@@ -50,6 +50,23 @@ board's flash (NVS) when it is new or moved by more than 1 ppm. The connecting f
 (below, "Crystal correction"). Flashing another firmware keeps it; erasing the whole flash removes it. A scan
 starts with a ±50 kHz search (any board), then narrows to ±15 kHz once the crystal is known.
 
+**Crystal temperature curve (Seeed Studio XIAO ESP32-S3 only).** A crystal drifts a few ppm with temperature. On
+the XIAO the scanner can learn how: build it for that board (`CELL_SCAN_BOARD=xiao_esp32s3` in the environment on
+a fresh build, or menuconfig "cell_scan" > "Board"). It reads the chip's own temperature sensor (the die, warmer
+than the air), and the crystal sits under the same shield, so the two move together. Other boards don't get this.
+
+| Command | What |
+|---|---|
+| `temp` | The die temperature, the curve's crystal value there (if any), and the value in use |
+| `temp log <MHz> <PCI> [minutes]` | Measures the crystal on that cell every 20 s and keeps (temperature, ppb) points, averaging readings within 0.3 °C; any key stops. Warm or cool the board slowly while it runs |
+| `temp points` | The points kept, and how far each is from the curve |
+| `temp fit [1-3]` | Fits the curve (degree picked from the points if not given) and uses it right away |
+| `temp clear` | Forgets the points and the curve |
+
+Every scan's crystal measurement is also kept as a point. Once a curve exists, the scanner starts with the curve's
+value at the current temperature (within 5 °C of the points it was fitted on; no extrapolation). The connecting
+firmwares still use the single stored value.
+
 ## With a lab
 
 > **Lab use only.** Everything below assumes a shielded lab: the board cabled (through attenuators) to a test
